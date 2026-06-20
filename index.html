@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Damas Multiplayer Firebase</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+        }
+
+        body {
+            background-color: #1e272e;
+            color: #ffffff;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 10px;
+        }
+
+        #game-container {
+            text-align: center;
+            width: 100%;
+            max-width: 520px;
+        }
+
+        /* Tela de Login Multi-abas (Menu 25% maior) */
+        #login-screen {
+            background: #2f3640;
+            padding: 40px 38px; 
+            border-radius: 8px;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+            width: 100%;
+            max-width: 550px;   
+            text-align: center;
+        }
+
+        .menu-tabs {
+            display: flex;
+            margin-bottom: 25px;
+            gap: 10px;
+        }
+
+        .tab-btn {
+            flex: 1;
+            padding: 12px;
+            background: #3f4857;
+            border: none;
+            color: white;
+            font-weight: bold;
+            cursor: pointer;
+            border-radius: 5px;
+            font-size: 1.1rem;
+            transition: background 0.2s;
+        }
+
+        .tab-btn.active {
+            background: #4cd137;
+        }
+
+        .input-group {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        #login-screen input {
+            width: 100%;
+            padding: 18px;      
+            border: none;
+            border-radius: 5px;
+            font-size: 1.30rem;  
+            outline: none;
+            background: #ffffff;
+            color: #000000;
+        }
+
+        .color-selection {
+            display: flex;
+            justify-content: space-between;
+            gap: 15px;
+            margin-bottom: 25px;
+        }
+
+        .color-btn {
+            flex: 1;
+            padding: 15px;
+            border: 3px solid transparent;
+            border-radius: 5px;
+            font-size: 1.1rem;
+            font-weight: bold;
+            cursor: pointer;
+            color: white;
+            transition: all 0.2s;
+        }
+
+        .btn-pick-red { background-color: #c23616; }
+        .btn-pick-black { background-color: #2f3640; border: 1px solid #718093; }
+
+        .color-btn.selected {
+            border-color: #fbc531 !important;
+            transform: scale(1.03);
+            box-shadow: 0 0 12px #fbc531;
+        }
+
+        .btn-action {
+            width: 100%;
+            padding: 20px;      
+            background-color: #4cd137;
+            border: none;
+            border-radius: 5px;
+            color: white;
+            font-size: 1.38rem;  
+            font-weight: bold;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .btn-action:hover {
+            background-color: #44bd32;
+        }
+
+        /* Dados em cima */
+        #versus-panel {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: #2f3640;
+            padding: 10px 15px;
+            border-radius: 5px;
+            margin-bottom: 10px;
+            font-weight: bold;
+            font-size: 1.1rem;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+        }
+
+        .player-indicator {
+            padding: 5px 10px;
+            border-radius: 4px;
+        }
+        .player-indicator.red { color: #ff7675; }
+        .player-indicator.black { color: #74b9ff; }
+
+        #status {
+            margin-bottom: 15px;
+            font-size: 1.1rem;
+            color: #dcdde1;
+            background: rgba(0, 0, 0, 0.2);
+            padding: 8px;
+            border-radius: 5px;
+            min-height: 40px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+        }
+
+        /* Tabuleiro */
+        #board {
+            display: grid;
+            grid-template-columns: repeat(8, 1fr);
+            grid-template-rows: repeat(8, 1fr);
+            width: 92vw;
+            height: 92vw;
+            max-width: 480px;
+            max-height: 480px;
+            margin: 0 auto 15px auto;
+            border: 6px solid #2f3640;
+            border-radius: 6px;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+            transition: transform 0.5s ease;
+        }
+
+        .flipped-board { transform: rotate(180deg); }
+        .cell { display: flex; justify-content: center; align-items: center; }
+        .white-cell { background-color: #f0d9b5; }
+        .black-cell { background-color: #b58863; }
+
+        /* Peças */
+        .piece {
+            width: 82%;
+            height: 82%;
+            border-radius: 50%;
+            cursor: pointer;
+            box-shadow: inset 0 -4px 6px rgba(0,0,0,0.4), 0 4px 6px rgba(0,0,0,0.3);
+            position: relative;
+            transition: transform 0.15s ease;
+        }
+
+        .flipped-piece { transform: rotate(180deg); }
+        .red-piece { background-color: #c23616; border: 2px solid #7f1d1d; }
+        .black-piece { background-color: #2f3640; border: 2px solid #1e2530; }
+
+        .piece.dama::after {
+            content: "👑";
+            font-size: 1.2rem;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+        }
+
+        .selected .piece { outline: 4px solid #fbc531; }
+        .selected .piece:not(.flipped-piece) { transform: scale(1.05); }
+        .selected .piece.flipped-piece { transform: rotate(180deg) scale(1.05); }
+
+        .highlight { background-color: #4cd137 !important; cursor: pointer; }
+        .highlight::before { content: ""; width: 30%; height: 30%; background: rgba(255,255,255,0.6); border-radius: 50%; }
+
+        .btn-bottom {
+            width: 92vw; max-width: 480px; padding: 16px 20px; border: none; border-radius: 5px;
+            color: white; font-weight: bold; font-size: 1.1rem; cursor: pointer; transition: background 0.2s;
+            margin: 10px auto 0 auto; display: block; box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+        }
+
+        #btn-abandonar { background-color: #e84118; }
+        #btn-abandonar:hover { background-color: #c23616; }
+        #btn-restart { background-color: #4cd137; }
+        #btn-restart:hover { background-color: #44bd32; }
+
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body>
+
+    <div id="login-screen">
+        <div class="menu-tabs">
+            <button class="tab-btn active" id="tab-criar">Criar Sala</button>
+            <button class="tab-btn" id="tab-entrar">Entrar em Sala</button>
+        </div>
+
+        <div class="input-group">
+            <input type="text" id="username-input" placeholder="Seu Nome..." maxlength="15">
+            <input type="text" id="room-id-input" placeholder="ID da Sala (Ex: sala123)" maxlength="15">
+            <input type="password" id="room-pass-input" placeholder="Senha da Sala" maxlength="15">
+        </div>
+        
+        <div id="color-area">
+            <p style="margin-bottom: 10px; font-weight: bold;">Escolha sua Cor:</p>
+            <div class="color-selection">
+                <button class="color-btn btn-pick-red selected" data-color="1">Vermelho</button>
+                <button class="color-btn btn-pick-black" data-color="2">Preto</button>
+            </div>
+        </div>
+
+        <button class="btn-action" id="btn-submit">Criar e Entrar</button>
+    </div>
+
+    <div id="game-container" class="hidden">
+        <div id="versus-panel">
+            <span id="p1-display" class="player-indicator red">Vermelho: Ocupado</span>
+            <span>VS</span>
+            <span id="p2-display" class="player-indicator black">Preto: Ocupado</span>
+        </div>
+        <div id="status">Conectando...</div>
+
+        <div id="board"></div>
+
+        <button id="btn-restart" class="btn-bottom hidden">Jogar Novamente</button>
+        <button id="btn-abandonar" class="btn-bottom">Sair da Partida</button>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+        import { getDatabase, ref, set, onValue, update, get } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyDW85Z77lYObXu0OPFqfw3rlqaA7VN0izk",
+            authDomain: "jogo-de-damas-1a5de.firebaseapp.com",
+            databaseURL: "https://jogo-de-damas-1a5de-default-rtdb.firebaseio.com",
+            projectId: "jogo-de-damas-1a5de",
+            storageBucket: "jogo-de-damas-1a5de.firebasestorage.app",
+            messagingSenderId: "241257177321",
+            appId: "1:241257177321:web:6d666584b577288ae59078"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getDatabase(app);
+
+        let currentMode = "criar"; // ou "entrar"
+        let roomId = "";
+        let roomRef = null;
+
+        const loginScreen = document.getElementById('login-screen');
+        const gameContainer = document.getElementById('game-container');
+        const usernameInput = document.getElementById('username-input');
+        const roomIdInput = document.getElementById('room-id-input');
+        const roomPassInput = document.getElementById('room-pass-input');
+        const colorArea = document.getElementById('color-area');
+        
+        const tabCriar = document.getElementById('tab-criar');
+        const tabEntrar = document.getElementById('tab-entrar');
+        const btnSubmit = document.getElementById('btn-submit');
+        
+        const btnAbandonar = document.getElementById('btn-abandonar');
+        const btnRestart = document.getElementById('btn-restart');
+        const colorButtons = document.querySelectorAll('.color-btn');
+        
+        const boardElement = document.getElementById('board');
+        const statusElement = document.getElementById('status');
+        const p1Display = document.getElementById('p1-display');
+        const p2Display = document.getElementById('p2-display');
+
+        const initialBoard = [
+            [0, 2, 0, 2, 0, 2, 0, 2], [2, 0, 2, 0, 2, 0, 2, 0], [0, 2, 0, 2, 0, 2, 0, 2],
+            [0, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0],
+            [1, 0, 1, 0, 1, 0, 1, 0], [0, 1, 0, 1, 0, 1, 0, 1], [1, 0, 1, 0, 1, 0, 1, 0]
+        ];
+
+        let gameState = { board: initialBoard, turn: 1, winner: null };
+        let playerColor = null; 
+        let chosenColor = 1; 
+        let myName = "";
+        let selectedPiece = null;
+        let validMoves = [];
+
+        // Alternador de Abas do Menu
+        tabCriar.addEventListener('click', () => {
+            currentMode = "criar";
+            tabCriar.classList.add('active');
+            tabEntrar.classList.remove('active');
+            colorArea.classList.remove('hidden');
+            btnSubmit.innerText = "Criar e Entrar";
+        });
+
+        tabEntrar.addEventListener('click', () => {
+            currentMode = "entrar";
+            tabEntrar.classList.add('active');
+            tabCriar.classList.remove('active');
+            colorArea.classList.add('hidden');
+            btnSubmit.innerText = "Entrar na Sala";
+        });
+
+        colorButtons.forEach(btn => {
+            btn.addEventListener('click', () => {
+                colorButtons.forEach(b => b.classList.remove('selected'));
+                btn.classList.add('selected');
+                chosenColor = parseInt(btn.dataset.color);
+            });
+        });
+
+        // Ação Principal ao Enviar o Formulário
+        btnSubmit.addEventListener('click', async () => {
+            const nome = usernameInput.value.trim();
+            const sala = roomIdInput.value.trim().toLowerCase();
+            const senha = roomPassInput.value.trim();
+
+            if (!nome || !sala || !senha) {
+                alert("Preencha todos os campos (Nome, Sala e Senha)!");
+                return;
+            }
+
+            myName = nome;
+            roomId = sala;
+            roomRef = ref(db, 'rooms/' + roomId);
+
+            const snapshot = await get(roomRef);
+            const data = snapshot.val();
+
+            if (currentMode === "criar") {
+                if (data) {
+                    alert("Esta sala já existe! Escolha outro ID ou vá em 'Entrar na Sala'.");
+                    return;
+                }
+                playerColor = chosenColor;
+                
+                // Cria a sala definindo a senha e o estado
+                let initialRoomState = {
+                    password: senha,
+                    gameState: { board: initialBoard, turn: 1, winner: null },
+                    player1Connected: chosenColor === 1,
+                    player1Name: chosenColor === 1 ? myName : "Aguardando...",
+                    player2Connected: chosenColor === 2,
+                    player2Name: chosenColor === 2 ? myName : "Aguardando..."
+                };
+                
+                await set(roomRef, initialRoomState);
+            } else {
+                // Modo Entrar
+                if (!data) {
+                    alert("Esta sala não existe!");
+                    return;
+                }
+                if (data.password !== senha) {
+                    alert("Senha incorreta!");
+                    return;
+                }
+
+                // Define automaticamente a cor que sobrou na sala privada
+                if (!data.player1Connected) {
+                    playerColor = 1;
+                    await update(roomRef, { player1Connected: true, player1Name: myName });
+                } else if (!data.player2Connected) {
+                    playerColor = 2;
+                    await update(roomRef, { player2Connected: true, player2Name: myName });
+                } else {
+                    alert("A sala está cheia!");
+                    return;
+                }
+            }
+
+            loginScreen.classList.add('hidden');
+            gameContainer.classList.remove('hidden');
+            iniciarConexaoJogo();
+        });
+
+        btnAbandonar.addEventListener('click', () => {
+            if (confirm("Tem certeza de que deseja sair?")) {
+                let resetData = {};
+                if (playerColor === 1) {
+                    resetData.player1Connected = false;
+                    resetData.player1Name = "Aguardando...";
+                } else if (playerColor === 2) {
+                    resetData.player2Connected = false;
+                    resetData.player2Name = "Aguardando...";
+                }
+                resetData.gameState = { board: initialBoard, turn: 1, winner: null };
+
+                update(roomRef, resetData).then(() => {
+                    window.location.reload();
+                });
+            }
+        });
+
+        btnRestart.addEventListener('click', () => {
+            update(roomRef, { gameState: { board: initialBoard, turn: 1, winner: null } });
+        });
+
+        function iniciarConexaoJogo() {
+            onValue(roomRef, (snapshot) => {
+                const data = snapshot.val();
+                if (!data) return;
+
+                gameState = data.gameState;
+                p1Display.innerText = `🔴 ${data.player1Name || 'Desconectado'}`;
+                p2Display.innerText = `⚫ ${data.player2Name || 'Aguardando...'}`;
+                
+                if (playerColor === 2) {
+                    boardElement.classList.add('flipped-board');
+                } else {
+                    boardElement.classList.remove('flipped-board');
+                }
+
+                renderBoard();
+                updateStatus(data);
+            });
+        }
+
+        function updateStatus(data) {
+            if (gameState.winner) {
+                if (gameState.winner === playerColor) {
+                    statusElement.innerText = "🏆 PARABÉNS! VOCÊ VENCEU!";
+                    statusElement.style.color = "#4cd137";
+                } else {
+                    statusElement.innerText = "❌ Fim de Jogo! Você perdeu.";
+                    statusElement.style.color = "#e84118";
+                }
+                btnRestart.classList.remove('hidden'); 
+                return;
+            }
+
+            statusElement.style.color = "#dcdde1";
+            btnRestart.classList.add('hidden');
+
+            if (!data.player1Connected || !data.player2Connected) {
+                statusElement.innerText = "Aguardando oponente entrar na sala...";
+                return;
+            }
+
+            if (gameState.turn === playerColor) {
+                statusElement.innerText = "Sua vez de jogar!";
+            } else {
+                const oponenteNome = playerColor === 1 ? data.player2Name : data.player1Name;
+                statusElement.innerText = `Turno de ${oponenteNome}...`;
+            }
+        }
+
+        function renderBoard() {
+            boardElement.innerHTML = '';
+            for (let r = 0; r < 8; r++) {
+                for (let c = 0; c < 8; c++) {
+                    const cell = document.createElement('div');
+                    cell.classList.add('cell');
+                    cell.classList.add((r + c) % 2 === 0 ? 'white-cell' : 'black-cell');
+                    cell.dataset.row = r;
+                    cell.dataset.col = c;
+
+                    const pieceVal = gameState.board[r][c];
+                    
+                    if (pieceVal !== 0) {
+                        const piece = document.createElement('div');
+                        piece.classList.add('piece');
+                        
+                        if (pieceVal === 1 || pieceVal === 11) piece.classList.add('red-piece');
+                        if (pieceVal === 2 || pieceVal === 22) piece.classList.add('black-piece');
+                        if (pieceVal === 11 || pieceVal === 22) piece.classList.add('dama');
+
+                        if (playerColor === 2) piece.classList.add('flipped-piece');
+
+                        const isMyPiece = (playerColor === 1 && (pieceVal === 1 || pieceVal === 11)) ||
+                                          (playerColor === 2 && (pieceVal === 2 || pieceVal === 22));
+
+                        if (!gameState.winner && gameState.turn === playerColor && isMyPiece) {
+                            piece.addEventListener('click', (e) => {
+                                e.stopPropagation();
+                                selectPiece(r, c);
+                            });
+                        }
+                        cell.appendChild(piece);
+                    }
+
+                    const isHighlight = validMoves.some(m => m.toR === r && m.toC === c);
+                    if (isHighlight && !gameState.winner && gameState.turn === playerColor) {
+                        cell.classList.add('highlight');
+                        cell.addEventListener('click', () => executeMove(r, c));
+                    }
+
+                    if (selectedPiece && selectedPiece.r === r && selectedPiece.c === c) {
+                        cell.classList.add('selected');
+                    }
+
+                    boardElement.appendChild(cell);
+                }
+            }
+        }
+
+        function selectPiece(r, c) {
+            if (gameState.turn !== playerColor || gameState.winner) return;
+
+            selectedPiece = { r, c };
+            validMoves = [];
+            
+            const pieceVal = gameState.board[r][c];
+            const isDama = (pieceVal === 11 || pieceVal === 22);
+            
+            let directions = isDama ? [[1,1], [1,-1], [-1,1], [-1,-1]] : ((pieceVal === 1) ? [[-1, 1], [-1, -1]] : [[1, 1], [1, -1]]);
+
+            directions.forEach(([dirR, dirC]) => {
+                const targetR = r + dirR;
+                const targetC = c + dirC;
+                if (targetR >= 0 && targetR < 8 && targetC >= 0 && targetC < 8) {
+                    if (gameState.board[targetR][targetC] === 0) {
+                        validMoves.push({ toR: targetR, toC: targetC, capture: null });
+                    } else {
+                        const enemyVal = gameState.board[targetR][targetC];
+                        const isEnemy = (playerColor === 1 && (enemyVal === 2 || enemyVal === 22)) ||
+                                        (playerColor === 2 && (enemyVal === 1 || enemyVal === 11));
+                        
+                        if (isEnemy) {
+                            const jumpR = targetR + dirR;
+                            const jumpC = targetC + dirC;
+                            if (jumpR >= 0 && jumpR < 8 && jumpC >= 0 && jumpC < 8) {
+                                if (gameState.board[jumpR][jumpC] === 0) {
+                                    validMoves.push({ toR: jumpR, toC: jumpC, capture: { r: targetR, c: targetC } });
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+
+            renderBoard();
+        }
+
+        function executeMove(toR, toC) {
+            if (gameState.turn !== playerColor || gameState.winner) return;
+
+            const move = validMoves.find(m => m.toR === toR && m.toC === toC);
+            if (!move || !selectedPiece) return;
+
+            const fromR = selectedPiece.r;
+            const fromC = selectedPiece.c;
+            let pieceVal = gameState.board[fromR][fromC];
+
+            gameState.board[fromR][fromC] = 0;
+
+            if (pieceVal === 1 && toR === 0) pieceVal = 11;
+            if (pieceVal === 2 && toR === 7) pieceVal = 22;
+
+            gameState.board[toR][toC] = pieceVal;
+
+            if (move.capture) {
+                gameState.board[move.capture.r][move.capture.c] = 0;
+            }
+
+            checkEndGame();
+
+            if (!gameState.winner) {
+                gameState.turn = gameState.turn === 1 ? 2 : 1;
+            }
+
+            selectedPiece = null;
+            validMoves = [];
+
+            update(roomRef, { gameState: gameState });
+        }
+
+        function checkEndGame() {
+            let redPieces = 0, blackPieces = 0;
+            for (let r = 0; r < 8; r++) {
+                for (let c = 0; c < 8; c++) {
+                    const val = gameState.board[r][c];
+                    if (val === 1 || val === 11) redPieces++;
+                    if (val === 2 || val === 22) blackPieces++;
+                }
+            }
+            if (redPieces === 0) gameState.winner = 2; 
+            else if (blackPieces === 0) gameState.winner = 1; 
+        }
+    </script>
+</body>
+</html>
